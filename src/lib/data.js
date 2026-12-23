@@ -4,7 +4,6 @@ export const STORAGE_KEY = "expense-tracker-v6-final";
 export const LEGACY_KEYS = ["expense-tracker-v6-full", "expense-tracker-v6"];
 export const SNAPSHOT_KEY = "expense-tracker-pre-v7-snapshot";
 export const DATA_VERSION = 2;
-export const BACKUP_REMINDER_DAYS = 7;
 export const OTHER_SLICE = "__other";
 
 export const DEFAULT_CATEGORIES = [
@@ -287,6 +286,19 @@ export function monthsBetween(from, to) {
   const out = [];
   for (let m = from; m <= to && out.length < 600; m = addMonths(m, 1)) out.push(m);
   return out;
+}
+
+// Time range shared by the pie chart and the line chart: "ALL", "6M", "12M", "YEAR", "CUSTOM".
+export function rangeMonths(range, from, to, nowMonth, expenses) {
+  if (range === "6M") return monthsBetween(addMonths(nowMonth, -5), nowMonth);
+  if (range === "12M") return monthsBetween(addMonths(nowMonth, -11), nowMonth);
+  if (range === "YEAR") return monthsBetween(`${nowMonth.slice(0, 4)}-01`, nowMonth);
+  if (range === "ALL") {
+    const first = expenses.reduce((m, e) => (e.date.slice(0, 7) < m ? e.date.slice(0, 7) : m), nowMonth);
+    const last = expenses.reduce((m, e) => (e.date.slice(0, 7) > m ? e.date.slice(0, 7) : m), nowMonth);
+    return monthsBetween(first, last);
+  }
+  return monthsBetween(from, to);
 }
 
 export function monthlySeries(expenses, months, category = null) {

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  STORAGE_KEY, SNAPSHOT_KEY, BACKUP_REMINDER_DAYS, OTHER_SLICE, label, localDate, localMonth, loadData, normalizeData,
+  STORAGE_KEY, SNAPSHOT_KEY, OTHER_SLICE, label, localDate, localMonth, loadData, normalizeData,
   addCategory, renameCategory, removeCategory, addSaved, renameSaved, removeSaved,
   descriptionCounts, mergeDescriptions, undoMerge, findSuggestions,
-  planFor, planTotal, sum, groupTotals, savedBucket, addMonths, monthsBetween, monthlySeries,
+  planFor, planTotal, sum, groupTotals, savedBucket, addMonths, rangeMonths, monthlySeries,
 } from "./lib/data.js";
 import { PALETTE, PieWithLegend, LineChart } from "./components/Charts.jsx";
 
@@ -11,9 +11,10 @@ const TEXT = {
   en: {
     appTitle: "Expense Tracker", dashboard: "Dashboard", expenses: "Expenses", settings: "Settings",
     year: "Year", month: "Month", monthSpending: "This month", yearSpending: "This year", budgetLeft: "Budget left", overBudget: "Over budget", noPlan: "No plan set", planned: "Planned", unplanned: "Unplanned spending", setPlanHint: "Set your monthly plan in Settings.",
-    monthlyPie: "Spending by category · month", yearlyPie: "Spending by category · year", noData: "No spending in this period.",
+    pieTitle: "Spending by category", noData: "No spending in this period.",
     categoryDetail: "Category details", spentOfPlan: "of", allIn: "100% in", otherDesc: "Other",
-    trend: "Spending trend", total: "Total", maxChips: "Up to 3 categories", custom: "Custom", from: "From", to: "To", thisYear: "This year", all: "All", tapHint: "Tap the chart to read a month.",
+    trend: "Spending trend", total: "All expenses", custom: "Custom", from: "From", to: "To", thisYear: "This year", all: "All", tapHint: "Tap the chart to read a month. Up to 3 categories.",
+    scaleAmount: "Amount", scaleShape: "Trend shape", shapeNote: "Trend shape: each line is stretched to its own highest month so you can compare how they move. Tap a month for the real amounts.",
     addExpense: "Add expense", updateExpense: "Update expense", cancel: "Cancel", date: "Date", category: "Category", description: "Description (optional)", savedHint: "Tap a saved description or type your own.", amountHkd: "Amount (HKD)", requiredMessage: "Please enter a date and an amount greater than zero.",
     history: "Expense history", search: "Search expenses", edit: "Edit", delete: "Delete", noExpenses: "No expenses yet.", noMatches: "No matching expenses.", records: "records", confirmDelete: "Delete this expense?",
     categories: "Categories & saved descriptions", categoryHelp: "Tap a category to manage its saved descriptions.", newCategory: "New category", newSaved: "New saved description", add: "Add", rename: "Rename", remove: "Remove", renamePrompt: "New name", nameExists: "That name already exists.", nameRequired: "Please enter a name.", categoryInUse: "Expenses in this category will move to \"Other\" (or the first category). Their descriptions are kept. Continue?", renameSavedConfirm: n => `${n} record(s) with this description will also be renamed. Continue?`, lastCategory: "At least one category must remain.", noSaved: "No saved descriptions yet.",
@@ -21,15 +22,15 @@ const TEXT = {
     plan: "Monthly expense plan", planHelp: "Leave a category blank to keep it out of the plan.", defaultPlan: "Default plan", monthOverride: "Month override", usingDefault: "This month uses the default plan.", customize: "Customize this month", resetDefault: "Reset to default", customMonths: "Custom months", planTotal: "Plan total", customTag: "custom",
     language: "Language", appearance: "Appearance", lightMode: "Light", darkMode: "Dark",
     dataBackup: "Data backup", backupHelp: "Your data is stored only in this browser. Export a backup regularly and keep it in OneDrive or iCloud. Importing replaces the current data in this browser.", exportBackup: "Export backup", importBackup: "Import backup", exportSuccess: "Backup downloaded.", importSuccess: "Backup imported successfully.", importError: "The selected file is not a valid Expense Tracker backup.", importConfirm: "Importing will replace all data in this browser. Continue?", lastBackup: "Last backup", never: "never", snapshot: "Download pre-V7 safety copy",
-    reminder: "No backup in the last 7 days.", reminderNever: "You have not exported a backup yet.", backupNow: "Back up now",
     clearData: "Clear all expenses", clearConfirm: "Delete all expenses from this browser? This cannot be undone.",
   },
   zh: {
     appTitle: "個人開支追蹤", dashboard: "總覽", expenses: "開支", settings: "設定",
     year: "年份", month: "月份", monthSpending: "本月開支", yearSpending: "本年開支", budgetLeft: "預算餘額", overBudget: "超出預算", noPlan: "未設定計劃", planned: "計劃", unplanned: "計劃以外開支", setPlanHint: "請在設定中設定每月開支計劃。",
-    monthlyPie: "按類別劃分 · 本月", yearlyPie: "按類別劃分 · 全年", noData: "此期間沒有開支。",
+    pieTitle: "按類別劃分開支", noData: "此期間沒有開支。",
     categoryDetail: "類別明細", spentOfPlan: "／", allIn: "全部屬於", otherDesc: "其他",
-    trend: "開支趨勢", total: "總額", maxChips: "最多 3 個類別", custom: "自訂", from: "由", to: "至", thisYear: "今年", all: "全部", tapHint: "點按圖表查看該月數值。",
+    trend: "開支趨勢", total: "全部開支", custom: "自訂", from: "由", to: "至", thisYear: "今年", all: "全部", tapHint: "點按圖表查看該月數值。最多 3 個類別。",
+    scaleAmount: "金額", scaleShape: "趨勢形狀", shapeNote: "趨勢形狀：每條線按其自身最高月份伸展，方便比較升跌。點按月份可查看實際金額。",
     addExpense: "新增開支", updateExpense: "更新開支", cancel: "取消", date: "日期", category: "類別", description: "描述（選填）", savedHint: "點選已儲存的描述，或自行輸入。", amountHkd: "金額（港元）", requiredMessage: "請輸入日期及大於零的金額。",
     history: "開支記錄", search: "搜尋開支", edit: "編輯", delete: "刪除", noExpenses: "暫時沒有開支。", noMatches: "沒有符合的開支。", records: "筆記錄", confirmDelete: "確定刪除此開支？",
     categories: "類別及常用描述", categoryHelp: "點按類別以管理常用描述。", newCategory: "新類別", newSaved: "新常用描述", add: "新增", rename: "重新命名", remove: "移除", renamePrompt: "新名稱", nameExists: "此名稱已存在。", nameRequired: "請輸入名稱。", categoryInUse: "此類別的開支會移至「其他」（或第一個類別），描述會保留。是否繼續？", renameSavedConfirm: n => `使用此描述的 ${n} 筆記錄亦會一併更改。是否繼續？`, lastCategory: "必須保留至少一個類別。", noSaved: "暫時沒有常用描述。",
@@ -37,7 +38,6 @@ const TEXT = {
     plan: "每月開支計劃", planHelp: "留空的類別不會計入計劃。", defaultPlan: "預設計劃", monthOverride: "個別月份", usingDefault: "此月份使用預設計劃。", customize: "自訂此月份", resetDefault: "重設為預設", customMonths: "已自訂月份", planTotal: "計劃總額", customTag: "自訂",
     language: "語言", appearance: "外觀", lightMode: "淺色", darkMode: "深色",
     dataBackup: "資料備份", backupHelp: "資料只儲存在此瀏覽器。請定期匯出備份並存放於 OneDrive 或 iCloud。匯入會取代此瀏覽器目前的資料。", exportBackup: "匯出備份", importBackup: "匯入備份", exportSuccess: "備份已下載。", importSuccess: "備份已成功匯入。", importError: "所選檔案不是有效的開支追蹤備份。", importConfirm: "匯入會取代此瀏覽器內所有資料。是否繼續？", lastBackup: "上次備份", never: "從未", snapshot: "下載 V7 升級前的安全副本",
-    reminder: "過去 7 日沒有備份。", reminderNever: "你尚未匯出任何備份。", backupNow: "立即備份",
     clearData: "清除所有開支", clearConfirm: "確定刪除此瀏覽器內的所有開支？此操作無法復原。",
   },
 };
@@ -45,6 +45,7 @@ const TEXT = {
 const money = value => new Intl.NumberFormat("en-HK", { style: "currency", currency: "HKD", maximumFractionDigits: 2 }).format(Number(value || 0));
 const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const monthName = (m, lang) => lang === "zh" ? `${m}月` : MONTHS_EN[m - 1];
+const TWO_COLS = "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2"; // equal columns that never overflow (iPhone fix)
 
 function formatDate(value, lang) {
   if (!value) return "";
@@ -86,10 +87,12 @@ export default function App() {
   const [backupMessage, setBackupMessage] = useState("");
   const [planMode, setPlanMode] = useState("default");
   const [planMonth, setPlanMonth] = useState(nowMonth);
-  const [range, setRange] = useState("12M");
-  const [customFrom, setCustomFrom] = useState(addMonths(nowMonth, -11));
-  const [customTo, setCustomTo] = useState(nowMonth);
+  const defaultRange = { range: "12M", from: addMonths(nowMonth, -11), to: nowMonth };
+  const [pieRange, setPieRange] = useState(defaultRange);
+  const [trendRange, setTrendRange] = useState(defaultRange);
+  const [showTotal, setShowTotal] = useState(true);
   const [chips, setChips] = useState([]);
+  const [scaleMode, setScaleMode] = useState("amount");
   const [cleanCat, setCleanCat] = useState(categories[0]);
   const [ticked, setTicked] = useState([]);
   const [target, setTarget] = useState("");
@@ -99,6 +102,7 @@ export default function App() {
   useEffect(() => { if (!categories.includes(category)) setCategory(categories[0]); }, [categories, category]);
   useEffect(() => { if (!categories.includes(cleanCat)) setCleanCat(categories[0]); }, [categories, cleanCat]);
   useEffect(() => { setChips(c => c.filter(x => categories.includes(x))); }, [categories]);
+  useEffect(() => { if (!showTotal && !chips.length) setShowTotal(true); }, [showTotal, chips]); // the chart always shows at least one line
 
   const colorOf = name => PALETTE[Math.max(0, categories.indexOf(name)) % PALETTE.length];
   const savedOf = cat => descriptions[cat] || [];
@@ -106,16 +110,19 @@ export default function App() {
   // ---------- dashboard numbers ----------
   const years = useMemo(() => [...new Set([nowMonth.slice(0, 4), ...expenses.map(e => e.date.slice(0, 4))])].sort().reverse(), [expenses, nowMonth]);
   const monthExpenses = useMemo(() => expenses.filter(e => e.date.startsWith(selectedMonth)), [expenses, selectedMonth]);
-  const yearExpenses = useMemo(() => expenses.filter(e => e.date.startsWith(selYear)), [expenses, selYear]);
   const monthTotal = sum(monthExpenses);
-  const yearTotal = sum(yearExpenses);
+  const yearTotal = sum(expenses.filter(e => e.date.startsWith(selYear)));
   const monthPlan = planFor(plan, selectedMonth);
   const monthPlanTotal = planTotal(monthPlan);
   const budgetLeft = monthPlanTotal - monthTotal;
   const unplannedTotal = sum(monthExpenses.filter(e => monthPlan[e.category] === undefined));
-  const toSlices = list => groupTotals(list, e => e.category).map(x => ({ ...x, label: L(x.name), color: colorOf(x.name) }));
-  const monthSlices = toSlices(monthExpenses);
-  const yearSlices = toSlices(yearExpenses);
+
+  const pieMonths = useMemo(() => rangeMonths(pieRange.range, pieRange.from, pieRange.to, nowMonth, expenses), [pieRange, expenses, nowMonth]);
+  const pieSlices = useMemo(() => {
+    const inRange = new Set(pieMonths);
+    return groupTotals(expenses.filter(e => inRange.has(e.date.slice(0, 7))), e => e.category).map(x => ({ ...x, label: L(x.name), color: colorOf(x.name) }));
+  }, [pieMonths, expenses, categories, language]);
+
   const categoryBlocks = groupTotals(monthExpenses, e => e.category).map(c => {
     const saved = savedOf(c.name);
     const slices = saved.length ? groupTotals(monthExpenses.filter(e => e.category === c.name), e => savedBucket(e.description, saved))
@@ -123,19 +130,12 @@ export default function App() {
     return { ...c, slices };
   });
 
-  const trendMonths = useMemo(() => {
-    const first = expenses.length ? expenses.reduce((m, e) => e.date.slice(0, 7) < m ? e.date.slice(0, 7) : m, nowMonth) : nowMonth;
-    if (range === "6M") return monthsBetween(addMonths(nowMonth, -5), nowMonth);
-    if (range === "12M") return monthsBetween(addMonths(nowMonth, -11), nowMonth);
-    if (range === "YEAR") return monthsBetween(`${nowMonth.slice(0, 4)}-01`, nowMonth);
-    if (range === "ALL") return monthsBetween(first, nowMonth);
-    return monthsBetween(customFrom, customTo);
-  }, [range, customFrom, customTo, expenses, nowMonth]);
+  const trendMonths = useMemo(() => rangeMonths(trendRange.range, trendRange.from, trendRange.to, nowMonth, expenses), [trendRange, expenses, nowMonth]);
   const trendSeries = [
-    { name: "__total", label: t.total, color: darkMode ? "#f8fafc" : "#0f172a", bold: true, points: monthlySeries(expenses, trendMonths) },
+    ...(showTotal || !chips.length ? [{ name: "__total", label: t.total, color: darkMode ? "#f8fafc" : "#0f172a", bold: true, points: monthlySeries(expenses, trendMonths) }] : []),
     ...chips.map(c => ({ name: c, label: L(c), color: colorOf(c), points: monthlySeries(expenses, trendMonths, c) })),
   ];
-  const trendLabel = (m, long) => {
+  const monthLabel = (m, long) => {
     const [y, mm] = m.split("-").map(Number);
     if (long) return language === "zh" ? `${y}年${mm}月` : `${MONTHS_EN[mm - 1]} ${y}`;
     return language === "zh" ? `${String(y).slice(2)}/${mm}` : `${MONTHS_EN[mm - 1]} ${String(y).slice(2)}`;
@@ -146,9 +146,6 @@ export default function App() {
     return [...expenses].filter(e => !q || [e.description, e.category, L(e.category), e.date, e.amount].join(" ").toLowerCase().includes(q))
       .sort((a, b) => b.date.localeCompare(a.date) || Number(b.id) - Number(a.id));
   }, [expenses, search, language]);
-
-  const daysSinceBackup = data.lastBackupAt ? (Date.now() - new Date(data.lastBackupAt).getTime()) / 86400000 : Infinity;
-  const showReminder = expenses.length > 0 && daysSinceBackup > BACKUP_REMINDER_DAYS;
 
   // ---------- clean-up numbers ----------
   const cleanCounts = useMemo(() => descriptionCounts(expenses, cleanCat), [expenses, cleanCat]);
@@ -293,19 +290,32 @@ export default function App() {
   // ---------- styles ----------
   const page = darkMode ? "min-h-screen bg-slate-950 text-slate-100" : "min-h-screen bg-slate-100 text-slate-900";
   const card = darkMode ? "rounded-2xl border border-slate-700 bg-slate-900" : "rounded-2xl border border-slate-200 bg-white";
-  const input = darkMode ? "w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-slate-100 outline-none focus:ring-2 focus:ring-blue-500" : "w-full rounded-xl border border-slate-300 bg-white p-3 text-slate-900 outline-none focus:ring-2 focus:ring-blue-500";
+  const input = darkMode ? "w-full min-w-0 rounded-xl border border-slate-700 bg-slate-950 p-3 text-slate-100 outline-none focus:ring-2 focus:ring-blue-500" : "w-full min-w-0 rounded-xl border border-slate-300 bg-white p-3 text-slate-900 outline-none focus:ring-2 focus:ring-blue-500";
   const muted = darkMode ? "text-slate-400" : "text-slate-500";
   const soft = darkMode ? "bg-slate-800" : "bg-slate-100";
   const border = darkMode ? "border-slate-700" : "border-slate-200";
   const pill = active => `rounded-full px-3 py-1.5 text-sm ${active ? "bg-blue-600 font-semibold text-white" : soft}`;
   const nav = [{ id: "expenses", label: t.expenses, icon: "$" }, { id: "dashboard", label: t.dashboard, icon: "◔" }, { id: "settings", label: t.settings, icon: "⚙" }];
 
-  const yearMonthPickers = (y, setY, m, setM, yearList) => <div className="grid grid-cols-2 gap-2">
-    <label className="block"><span className={`text-xs ${muted}`}>{t.year}</span><select value={y} onChange={e => setY(e.target.value)} className={input}>{yearList.map(v => <option key={v} value={v}>{v}</option>)}</select></label>
-    <label className="block"><span className={`text-xs ${muted}`}>{t.month}</span><select value={m} onChange={e => setM(e.target.value)} className={input}>{Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0")).map(v => <option key={v} value={v}>{monthName(Number(v), language)}</option>)}</select></label>
+  const yearMonthPickers = (y, setY, m, setM, yearList) => <div className={TWO_COLS}>
+    <label className="block min-w-0"><span className={`text-xs ${muted}`}>{t.year}</span><select value={y} onChange={e => setY(e.target.value)} className={input}>{yearList.map(v => <option key={v} value={v}>{v}</option>)}</select></label>
+    <label className="block min-w-0"><span className={`text-xs ${muted}`}>{t.month}</span><select value={m} onChange={e => setM(e.target.value)} className={input}>{Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0")).map(v => <option key={v} value={v}>{monthName(Number(v), language)}</option>)}</select></label>
   </div>;
 
-  const planYears = [...new Set([...years, String(Number(nowMonth.slice(0, 4)) + 1)])].sort().reverse();
+  // Shared time range control: All / 6M / 12M / This year / Custom (From and To with Year + Month dropdowns).
+  const rangeYears = [...new Set([...years, String(Number(nowMonth.slice(0, 4)) + 1)])].sort().reverse();
+  const RangeControl = ({ value, onChange }) => <div className="space-y-3">
+    <div className="flex flex-wrap gap-2">
+      {[["ALL", t.all], ["6M", "6M"], ["12M", "12M"], ["YEAR", t.thisYear], ["CUSTOM", t.custom]].map(([id, text]) => <button key={id} type="button" onClick={() => onChange({ ...value, range: id })} className={pill(value.range === id)}>{text}</button>)}
+    </div>
+    {value.range === "CUSTOM" && <div className="space-y-2">
+      {[["from", t.from], ["to", t.to]].map(([key, text]) => <div key={key}>
+        <p className="mb-1 text-sm font-semibold">{text}</p>
+        {yearMonthPickers(value[key].slice(0, 4), y => onChange({ ...value, [key]: `${y}-${value[key].slice(5, 7)}` }), value[key].slice(5, 7), m => onChange({ ...value, [key]: `${value[key].slice(0, 4)}-${m}` }), rangeYears)}
+      </div>)}
+    </div>}
+  </div>;
+
   const quote = list => list.map(x => `"${x}"`).join(", ");
 
   return <div className={page}>
@@ -317,17 +327,12 @@ export default function App() {
     </header>
 
     <main className="mx-auto max-w-5xl px-4 pb-28 pt-5">
-      {showReminder && tab !== "settings" && <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-amber-400 bg-amber-50 p-3 text-sm text-amber-900">
-        <span>⚠ {data.lastBackupAt ? t.reminder : t.reminderNever}</span>
-        <button type="button" onClick={exportBackup} className="shrink-0 rounded-lg bg-amber-500 px-3 py-2 font-semibold text-white">{t.backupNow}</button>
-      </div>}
-
       {tab === "expenses" && <section className="space-y-5">
         <h1 className="text-3xl font-black">{t.expenses}</h1>
         <form onSubmit={saveExpense} className={`${card} space-y-3 p-4`}>
-          <div className="grid grid-cols-2 gap-2">
-            <label className="block space-y-1"><span className="text-sm font-semibold">{t.date}</span><input type="date" value={date} onChange={e => { setDate(e.target.value); setFormError(""); }} className={input} /></label>
-            <label className="block space-y-1"><span className="text-sm font-semibold">{t.category}</span><select value={category} onChange={e => setCategory(e.target.value)} className={input}>{categories.map(name => <option key={name} value={name}>{L(name)}</option>)}</select></label>
+          <div className={TWO_COLS}>
+            <label className="block min-w-0 space-y-1"><span className="text-sm font-semibold">{t.date}</span><input type="date" value={date} onChange={e => { setDate(e.target.value); setFormError(""); }} className={input} /></label>
+            <label className="block min-w-0 space-y-1"><span className="text-sm font-semibold">{t.category}</span><select value={category} onChange={e => setCategory(e.target.value)} className={input}>{categories.map(name => <option key={name} value={name}>{L(name)}</option>)}</select></label>
           </div>
           <label className="block space-y-1"><span className="text-sm font-semibold">{t.amountHkd}</span><input type="number" inputMode="decimal" min="0.01" step="0.01" value={amount} onChange={e => { setAmount(e.target.value); setFormError(""); }} className={input} /></label>
           <div className="space-y-1">
@@ -363,6 +368,7 @@ export default function App() {
         <h1 className="text-3xl font-black">{t.dashboard}</h1>
         <div className={`sticky top-16 z-20 -mx-4 px-4 py-2 ${darkMode ? "bg-slate-950" : "bg-slate-100"}`}>{yearMonthPickers(selYear, setSelYear, selMonth, setSelMonth, years)}</div>
 
+        {/* 1. Summary cards (selected month / year) */}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
           <SummaryCard card={card} muted={muted} label={t.monthSpending} value={money(monthTotal)} />
           {monthPlanTotal > 0
@@ -372,13 +378,38 @@ export default function App() {
         </div>
         {monthPlanTotal > 0 && unplannedTotal > 0 && <p className={`text-sm ${muted}`}>{t.unplanned}: <strong className="text-amber-500">{money(unplannedTotal)}</strong></p>}
 
-        <div className={`${card} p-5`}>
-          <h2 className="mb-4 text-lg font-bold">{t.monthlyPie}</h2>
-          {monthSlices.length ? <PieWithLegend slices={monthSlices} money={money} dark={darkMode} /> : <p className={`py-8 text-center ${muted}`}>{t.noData}</p>}
+        {/* 2. One pie chart with its own time range */}
+        <div className={`${card} space-y-4 p-5`}>
+          <h2 className="text-lg font-bold">{t.pieTitle}</h2>
+          <RangeControl value={pieRange} onChange={setPieRange} />
+          <p className={`text-xs ${muted}`}>{monthLabel(pieMonths[0], true)} – {monthLabel(pieMonths[pieMonths.length - 1], true)}</p>
+          {pieSlices.length ? <PieWithLegend slices={pieSlices} money={money} dark={darkMode} /> : <p className={`py-8 text-center ${muted}`}>{t.noData}</p>}
         </div>
 
+        {/* 3. Spending trend */}
+        <div className={`${card} space-y-3 p-5`}>
+          <h2 className="text-lg font-bold">{t.trend}</h2>
+          <RangeControl value={trendRange} onChange={setTrendRange} />
+          <div className={`grid grid-cols-2 gap-1 rounded-xl p-1 ${soft}`}>
+            {[["amount", t.scaleAmount], ["shape", t.scaleShape]].map(([id, text]) => <button key={id} type="button" onClick={() => setScaleMode(id)} className={`rounded-lg p-2 text-sm ${scaleMode === id ? "bg-blue-600 font-semibold text-white" : ""}`}>{text}</button>)}
+          </div>
+          <LineChart series={trendSeries} months={trendMonths} monthLabel={monthLabel} money={money} dark={darkMode} mode={scaleMode} />
+          {scaleMode === "shape" && <p className="rounded-xl bg-amber-100 p-2 text-xs text-amber-900">{t.shapeNote}</p>}
+          <p className={`text-xs ${muted}`}>{t.tapHint}</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setShowTotal(v => !v)} className={`rounded-full border px-3 py-1.5 text-sm ${showTotal || !chips.length ? (darkMode ? "border-slate-100 bg-slate-100 font-semibold text-slate-900" : "border-slate-900 bg-slate-900 font-semibold text-white") : darkMode ? "border-slate-700" : "border-slate-300"}`}>{t.total}</button>
+            {categories.map(c => {
+              const active = chips.includes(c);
+              return <button key={c} type="button" disabled={!active && chips.length >= 3} onClick={() => setChips(list => active ? list.filter(x => x !== c) : [...list, c])}
+                className={`rounded-full border px-3 py-1.5 text-sm disabled:opacity-40 ${active ? "font-semibold text-white" : darkMode ? "border-slate-700" : "border-slate-300"}`}
+                style={active ? { background: colorOf(c), borderColor: colorOf(c) } : undefined}>{L(c)}</button>;
+            })}
+          </div>
+        </div>
+
+        {/* 4. Category details (selected month) */}
         {categoryBlocks.length > 0 && <div className="space-y-3">
-          <h2 className="text-lg font-bold">{t.categoryDetail}</h2>
+          <h2 className="text-lg font-bold">{t.categoryDetail} · {monthLabel(selectedMonth, true)}</h2>
           {categoryBlocks.map(c => {
             const planned = monthPlan[c.name];
             const over = planned !== undefined && c.value > planned;
@@ -391,32 +422,6 @@ export default function App() {
             </div>;
           })}
         </div>}
-
-        <div className={`${card} p-5`}>
-          <h2 className="mb-4 text-lg font-bold">{t.yearlyPie} ({selYear})</h2>
-          {yearSlices.length ? <PieWithLegend slices={yearSlices} money={money} dark={darkMode} /> : <p className={`py-8 text-center ${muted}`}>{t.noData}</p>}
-        </div>
-
-        <div className={`${card} space-y-3 p-5`}>
-          <h2 className="text-lg font-bold">{t.trend}</h2>
-          <div className="flex flex-wrap gap-2">
-            {[["6M", "6M"], ["12M", "12M"], ["YEAR", t.thisYear], ["ALL", t.all], ["CUSTOM", t.custom]].map(([id, text]) => <button key={id} type="button" onClick={() => setRange(id)} className={pill(range === id)}>{text}</button>)}
-          </div>
-          {range === "CUSTOM" && <div className="grid grid-cols-2 gap-2">
-            <label className="block"><span className={`text-xs ${muted}`}>{t.from}</span><input type="month" value={customFrom} onChange={e => e.target.value && setCustomFrom(e.target.value)} className={input} /></label>
-            <label className="block"><span className={`text-xs ${muted}`}>{t.to}</span><input type="month" value={customTo} onChange={e => e.target.value && setCustomTo(e.target.value)} className={input} /></label>
-          </div>}
-          <LineChart series={trendSeries} months={trendMonths} monthLabel={trendLabel} money={money} dark={darkMode} />
-          <p className={`text-xs ${muted}`}>{t.tapHint} {t.maxChips}.</p>
-          <div className="flex flex-wrap gap-2">
-            {categories.map(c => {
-              const active = chips.includes(c);
-              return <button key={c} type="button" disabled={!active && chips.length >= 3} onClick={() => setChips(list => active ? list.filter(x => x !== c) : [...list, c])}
-                className={`rounded-full border px-3 py-1.5 text-sm disabled:opacity-40 ${active ? "font-semibold text-white" : darkMode ? "border-slate-700" : "border-slate-300"}`}
-                style={active ? { background: colorOf(c), borderColor: colorOf(c) } : undefined}>{L(c)}</button>;
-            })}
-          </div>
-        </div>
       </section>}
 
       {tab === "settings" && <section className="space-y-5"><h1 className="text-3xl font-black">{t.settings}</h1>
@@ -486,13 +491,13 @@ export default function App() {
 
         <div className={`${card} space-y-4 p-5`}>
           <div><h2 className="text-lg font-bold">{t.plan}</h2><p className={`mt-1 text-sm ${muted}`}>{t.planHelp}</p></div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className={TWO_COLS}>
             <button type="button" onClick={() => setPlanMode("default")} className={`rounded-xl p-3 ${planMode === "default" ? "bg-blue-600 font-semibold text-white" : soft}`}>{t.defaultPlan}</button>
             <button type="button" onClick={() => setPlanMode("month")} className={`rounded-xl p-3 ${planMode === "month" ? "bg-blue-600 font-semibold text-white" : soft}`}>{t.monthOverride}</button>
           </div>
           {planMode === "month" && <>
-            {yearMonthPickers(planMonth.slice(0, 4), y => setPlanMonth(`${y}-${planMonth.slice(5, 7)}`), planMonth.slice(5, 7), m => setPlanMonth(`${planMonth.slice(0, 4)}-${m}`), planYears)}
-            {Object.keys(plan.overrides).length > 0 && <div><p className={`mb-1 text-xs ${muted}`}>{t.customMonths}</p><div className="flex flex-wrap gap-2">{Object.keys(plan.overrides).sort().map(m => <button key={m} type="button" onClick={() => setPlanMonth(m)} className={pill(m === planMonth)}>{trendLabel(m, true)} · {t.customTag}</button>)}</div></div>}
+            {yearMonthPickers(planMonth.slice(0, 4), y => setPlanMonth(`${y}-${planMonth.slice(5, 7)}`), planMonth.slice(5, 7), m => setPlanMonth(`${planMonth.slice(0, 4)}-${m}`), rangeYears)}
+            {Object.keys(plan.overrides).length > 0 && <div><p className={`mb-1 text-xs ${muted}`}>{t.customMonths}</p><div className="flex flex-wrap gap-2">{Object.keys(plan.overrides).sort().map(m => <button key={m} type="button" onClick={() => setPlanMonth(m)} className={pill(m === planMonth)}>{monthLabel(m, true)} · {t.customTag}</button>)}</div></div>}
             {!plan.overrides[planMonth] && <div className={`rounded-xl p-3 text-sm ${soft}`}><p>{t.usingDefault}</p><button type="button" onClick={customizeMonth} className="mt-2 rounded-lg bg-blue-600 px-3 py-2 font-semibold text-white">{t.customize}</button></div>}
           </>}
           {editingPlan && <>
@@ -505,12 +510,12 @@ export default function App() {
           </>}
         </div>
 
-        <div className={`${card} p-5`}><h2 className="text-lg font-bold">{t.language}</h2><div className="mt-3 grid grid-cols-2 gap-2">
+        <div className={`${card} p-5`}><h2 className="text-lg font-bold">{t.language}</h2><div className={`mt-3 ${TWO_COLS}`}>
           <button type="button" onClick={() => update({ language: "en" })} className={`rounded-xl p-3 ${language === "en" ? "bg-blue-600 font-semibold text-white" : soft}`}>English</button>
           <button type="button" onClick={() => update({ language: "zh" })} className={`rounded-xl p-3 ${language === "zh" ? "bg-blue-600 font-semibold text-white" : soft}`}>繁體中文</button>
         </div></div>
 
-        <div className={`${card} p-5`}><h2 className="text-lg font-bold">{t.appearance}</h2><div className="mt-3 grid grid-cols-2 gap-2">
+        <div className={`${card} p-5`}><h2 className="text-lg font-bold">{t.appearance}</h2><div className={`mt-3 ${TWO_COLS}`}>
           <button type="button" onClick={() => update({ darkMode: false })} className={`rounded-xl p-3 ${!darkMode ? "bg-blue-600 font-semibold text-white" : soft}`}>☀ {t.lightMode}</button>
           <button type="button" onClick={() => update({ darkMode: true })} className={`rounded-xl p-3 ${darkMode ? "bg-blue-600 font-semibold text-white" : soft}`}>☾ {t.darkMode}</button>
         </div></div>

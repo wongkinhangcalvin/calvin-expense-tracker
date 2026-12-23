@@ -37,12 +37,18 @@ export function PieWithLegend({ slices, money, dark, size = 180 }) {
 
 const compact = v => v >= 1000000 ? `${(v / 1000000).toFixed(1)}M` : v >= 1000 ? `${Math.round(v / 100) / 10}k` : String(Math.round(v));
 
-// Line chart: one point per month. Tap a month to read the values.
-export function LineChart({ series, months, monthLabel, money, dark }) {
+// Line chart: one point per month. Tap a month to read the real HK$ values.
+// mode "amount": shared HK$ scale. mode "shape": each line stretched to its own height to compare movements.
+export function LineChart({ series, months, monthLabel, money, dark, mode = "amount" }) {
   const [picked, setPicked] = useState(null);
   const W = 360, H = 220, L = 40, R = 20, T = 12, B = 28;
+  const shape = mode === "shape";
   const max = Math.max(1, ...series.flatMap(s => s.points.map(p => p.value)));
-  const niceMax = (() => { const p = 10 ** Math.floor(Math.log10(max)); return Math.ceil(max / p) * p; })();
+  const niceMax = shape ? 1 : (() => { const p = 10 ** Math.floor(Math.log10(max)); return Math.ceil(max / p) * p; })();
+  const plotted = series.map(s => {
+    const own = Math.max(...s.points.map(p => p.value), 0);
+    return { ...s, ys: s.points.map(p => (shape ? (own ? p.value / own : 0) : p.value)) };
+  });
   const n = months.length;
   const x = i => n === 1 ? L + (W - L - R) / 2 : L + i * (W - L - R) / (n - 1);
   const y = v => T + (H - T - B) * (1 - v / niceMax);
@@ -54,13 +60,13 @@ export function LineChart({ series, months, monthLabel, money, dark }) {
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img">
       {[0, 0.25, 0.5, 0.75, 1].map(f => <g key={f}>
         <line x1={L} x2={W - R} y1={y(niceMax * f)} y2={y(niceMax * f)} stroke={grid} strokeWidth="1" />
-        <text x={L - 4} y={y(niceMax * f) + 3} textAnchor="end" fontSize="9" fill={text}>{compact(niceMax * f)}</text>
+        {!shape && <text x={L - 4} y={y(niceMax * f) + 3} textAnchor="end" fontSize="9" fill={text}>{compact(niceMax * f)}</text>}
       </g>)}
       {months.map((m, i) => (i % step === 0 || (i === n - 1 && (n - 1) % step >= Math.ceil(step * 0.6))) && <text key={m} x={x(i)} y={H - 10} textAnchor="middle" fontSize="9" fill={text}>{monthLabel(m)}</text>)}
       {pick !== null && <line x1={x(pick)} x2={x(pick)} y1={T} y2={H - B} stroke={text} strokeDasharray="3 3" />}
-      {series.map(s => <g key={s.name}>
-        <polyline fill="none" stroke={s.color} strokeWidth={s.bold ? 2.5 : 1.8} strokeLinejoin="round" points={s.points.map((p, i) => `${x(i)},${y(p.value)}`).join(" ")} />
-        {n <= 24 && s.points.map((p, i) => <circle key={i} cx={x(i)} cy={y(p.value)} r={pick === i ? 4 : 2.5} fill={s.color} />)}
+      {plotted.map(s => <g key={s.name}>
+        <polyline fill="none" stroke={s.color} strokeWidth={s.bold ? 2.5 : 1.8} strokeLinejoin="round" points={s.ys.map((v, i) => `${x(i)},${y(v)}`).join(" ")} />
+        {n <= 24 && s.ys.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r={pick === i ? 4 : 2.5} fill={s.color} />)}
       </g>)}
       {months.map((m, i) => <rect key={m} x={x(i) - colW / 2} y={T} width={Math.max(8, colW)} height={H - T - B} fill="transparent" onClick={() => setPicked(i === picked ? null : i)} />)}
     </svg>
